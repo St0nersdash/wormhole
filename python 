@@ -1,0 +1,39 @@
+from fastapi import FastAPI, Depends, HTTPException, status
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+import jwt
+
+app = FastAPI()
+security = HTTPBearer()
+SECRET_KEY = "REPLACE_WITH_SECURE_ENV_SECRET"
+
+def get_current_user_id(credentials: HTTPAuthorizationCredentials = Depends(security)) -> str:
+    """Extracts and validates the user ID strictly from the signed Bearer token."""
+    try:
+        payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=["HS256"])
+        user_id = payload.get("sub")
+        if not user_id:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token claims")
+        return user_id
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token")
+
+@app.get("/api/v1/profile/settings")
+def get_profile_settings(authenticated_user_id: str = Depends(get_current_user_id)):
+    """
+    Hardened endpoint: Ignores any client-supplied user_id query parameters
+    and fetches data exclusively for the authenticated token owner.
+    """
+    # Query database using ONLY authenticated_user_id
+    profile_data = fetch_user_profile_from_db(user_id=authenticated_user_id)
+    
+    if not profile_data:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
+        
+    return {
+        "status": "success",
+        "data": {
+            "email": profile_data["email"],
+            "account_balance": profile_data["account_balance"],
+            "sensitive_notes": profile_data["sensitive_notes"]
+        }
+    }
