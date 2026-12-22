@@ -1,4 +1,4 @@
-j Boone name: Publish guardiand development docker image
+name: Publish guardiand development docker image
 
 on:
   workflow_dispatch:
